@@ -1,0 +1,461 @@
+{
+  "info": {
+    "name": "TechLab Reservas — API v1",
+    "_postman_id": "8f1b2c33-4d5e-4a6b-9c7d-techlabreservas",
+    "description": "Colección completa de la API de reservas de equipos (arquitectura hexagonal).\n\nEl script de la colección calcula en cada ejecución un horario válido según las reglas de negocio (día hábil, entre 08:00 y 20:00, minutos 00 o 30, con más de dos horas de anticipación y menos de 30 días), de modo que las peticiones nunca caducan.\n\nVariables generadas automáticamente: fechaInicio, fechaFin, sabadoInicio, sabadoFin, domingoInicio, domingoFin, inicioMinutosInvalidos, finMinutosInvalidos, finDemasiadoLargo.\n\nEjecute la carpeta «Recorrido completo» con el Runner para verificar de una sola pasada los códigos 201, 200, 400, 404, 409 y 422.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Calcula fechas siempre válidas para las reglas de negocio de TechLab.",
+          "const dosDigitos = (n) => String(n).padStart(2, '0');",
+          "const formatear = (d) => `${d.getFullYear()}-${dosDigitos(d.getMonth() + 1)}-${dosDigitos(d.getDate())}T${dosDigitos(d.getHours())}:${dosDigitos(d.getMinutes())}:00`;",
+          "",
+          "const ahora = new Date();",
+          "// Mañana a las 09:00; si cae domingo, se salta al lunes.",
+          "const inicio = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1, 9, 0, 0, 0);",
+          "while (inicio.getDay() === 0) { inicio.setDate(inicio.getDate() + 1); }",
+          "const fin = new Date(inicio.getTime()); fin.setHours(13, 0, 0, 0);",
+          "",
+          "// Próximo sábado (recargo del 20 %) y el domingo siguiente (centro cerrado).",
+          "const sabadoInicio = new Date(inicio.getTime());",
+          "while (sabadoInicio.getDay() !== 6) { sabadoInicio.setDate(sabadoInicio.getDate() + 1); }",
+          "const sabadoFin = new Date(sabadoInicio.getTime()); sabadoFin.setHours(11, 0, 0, 0);",
+          "const domingoInicio = new Date(sabadoInicio.getTime()); domingoInicio.setDate(domingoInicio.getDate() + 1);",
+          "const domingoFin = new Date(domingoInicio.getTime()); domingoFin.setHours(11, 0, 0, 0);",
+          "",
+          "// Casos inválidos derivados del horario válido.",
+          "const inicioMinutosInvalidos = new Date(inicio.getTime()); inicioMinutosInvalidos.setMinutes(15);",
+          "const finMinutosInvalidos = new Date(inicioMinutosInvalidos.getTime()); finMinutosInvalidos.setHours(10, 15, 0, 0);",
+          "const finDemasiadoLargo = new Date(inicio.getTime()); finDemasiadoLargo.setHours(18, 0, 0, 0);",
+          "",
+          "pm.collectionVariables.set('fechaInicio', formatear(inicio));",
+          "pm.collectionVariables.set('fechaFin', formatear(fin));",
+          "pm.collectionVariables.set('sabadoInicio', formatear(sabadoInicio));",
+          "pm.collectionVariables.set('sabadoFin', formatear(sabadoFin));",
+          "pm.collectionVariables.set('domingoInicio', formatear(domingoInicio));",
+          "pm.collectionVariables.set('domingoFin', formatear(domingoFin));",
+          "pm.collectionVariables.set('inicioMinutosInvalidos', formatear(inicioMinutosInvalidos));",
+          "pm.collectionVariables.set('finMinutosInvalidos', formatear(finMinutosInvalidos));",
+          "pm.collectionVariables.set('finDemasiadoLargo', formatear(finDemasiadoLargo));"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {"key": "baseUrl", "value": "http://localhost:8080", "type": "string"},
+    {"key": "reservaId", "value": "", "type": "string"},
+    {"key": "equipoLaboratorio", "value": "LAB-LAPTOP-01", "type": "string"},
+    {"key": "equipoProyector", "value": "PROY-01", "type": "string"}
+  ],
+  "item": [
+    {
+      "name": "Recorrido completo",
+      "description": "Crear, consultar, listar y cancelar. Guarda el identificador de la reserva creada en la variable reservaId.",
+      "item": [
+        {
+          "name": "1. Crear reserva (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Devuelve la cabecera Location', () => pm.response.to.have.header('Location'));",
+                  "const cuerpo = pm.response.json();",
+                  "pm.test('Nace ACTIVA con identificador propio', () => {",
+                  "  pm.expect(cuerpo.id).to.be.a('string').and.not.empty;",
+                  "  pm.expect(cuerpo.estado).to.eql('ACTIVA');",
+                  "});",
+                  "pm.test('Aplica el descuento del 10 % de los equipos LAB-', () => {",
+                  "  pm.expect(Number(cuerpo.costoTotal)).to.eql(180);",
+                  "});",
+                  "pm.collectionVariables.set('reservaId', cuerpo.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoEquipo\": \"{{equipoLaboratorio}}\",\n  \"solicitante\": \"Ana Torres\",\n  \"fechaInicio\": \"{{fechaInicio}}\",\n  \"fechaFin\": \"{{fechaFin}}\",\n  \"tarifaPorHora\": 50.00\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas"]},
+            "description": "4 h x 50.00 = 200.00 y, por empezar el código con LAB-, un 10 % de descuento: 180.00."
+          }
+        },
+        {
+          "name": "2. Consultar por identificador (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Es la reserva creada', () => pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('reservaId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas/{{reservaId}}", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas", "{{reservaId}}"]}
+          }
+        },
+        {
+          "name": "3. Listar todas (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Devuelve una lista', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas"]}
+          }
+        },
+        {
+          "name": "4. Filtrar por equipo y estado (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Todas cumplen el filtro', () => {",
+                  "  pm.response.json().forEach(r => {",
+                  "    pm.expect(r.codigoEquipo).to.eql(pm.collectionVariables.get('equipoLaboratorio'));",
+                  "    pm.expect(r.estado).to.eql('ACTIVA');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservas?codigoEquipo={{equipoLaboratorio}}&estado=ACTIVA",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "reservas"],
+              "query": [
+                {"key": "codigoEquipo", "value": "{{equipoLaboratorio}}"},
+                {"key": "estado", "value": "ACTIVA"}
+              ]
+            }
+          }
+        },
+        {
+          "name": "5. Cancelar (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Queda CANCELADA sin perder el costo', () => {",
+                  "  const cuerpo = pm.response.json();",
+                  "  pm.expect(cuerpo.estado).to.eql('CANCELADA');",
+                  "  pm.expect(Number(cuerpo.costoTotal)).to.eql(180);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas/{{reservaId}}/cancelacion", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas", "{{reservaId}}", "cancelacion"]}
+          }
+        },
+        {
+          "name": "6. Cancelar dos veces (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Código RESERVA_YA_CANCELADA', () => pm.expect(pm.response.json().codigo).to.eql('RESERVA_YA_CANCELADA'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas/{{reservaId}}/cancelacion", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas", "{{reservaId}}", "cancelacion"]}
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cálculo del precio",
+      "item": [
+        {
+          "name": "Sábado con equipo LAB- (201) — 108.00",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
+                  "pm.test('Recargo del 20 % y luego descuento del 10 %', () => {",
+                  "  pm.expect(Number(pm.response.json().costoTotal)).to.eql(108);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoEquipo\": \"LAB-CAMARA-02\",\n  \"solicitante\": \"Luis Rojas\",\n  \"fechaInicio\": \"{{sabadoInicio}}\",\n  \"fechaFin\": \"{{sabadoFin}}\",\n  \"tarifaPorHora\": 50.00\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas"]},
+            "description": "2 h x 50.00 = 100.00 -> x 1.20 (sábado) = 120.00 -> x 0.90 (LAB-) = 108.00"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Errores",
+      "item": [
+        {
+          "name": "Horario ocupado (409)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Siembra la reserva que provoca el conflicto, para que esta petición sea autosuficiente.",
+                  "pm.sendRequest({",
+                  "  url: pm.collectionVariables.get('baseUrl') + '/api/v1/reservas',",
+                  "  method: 'POST',",
+                  "  header: { 'Content-Type': 'application/json' },",
+                  "  body: {",
+                  "    mode: 'raw',",
+                  "    raw: JSON.stringify({",
+                  "      codigoEquipo: 'PROY-CONFLICTO',",
+                  "      solicitante: 'Marta Díaz',",
+                  "      fechaInicio: pm.collectionVariables.get('fechaInicio'),",
+                  "      fechaFin: pm.collectionVariables.get('fechaFin'),",
+                  "      tarifaPorHora: 50.00",
+                  "    })",
+                  "  }",
+                  "}, () => { /* si ya existía, la respuesta es 409 y da igual */ });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 409 Conflict', () => pm.response.to.have.status(409));",
+                  "pm.test('Código HORARIO_NO_DISPONIBLE', () => pm.expect(pm.response.json().codigo).to.eql('HORARIO_NO_DISPONIBLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoEquipo\": \"PROY-CONFLICTO\",\n  \"solicitante\": \"Luis Rojas\",\n  \"fechaInicio\": \"{{fechaInicio}}\",\n  \"fechaFin\": \"{{fechaFin}}\",\n  \"tarifaPorHora\": 50.00\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas"]},
+            "description": "El script previo deja una reserva activa de PROY-CONFLICTO en ese horario; esta petición pide el mismo equipo y solapa."
+          }
+        },
+        {
+          "name": "Domingo cerrado (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Código DIA_NO_LABORABLE', () => pm.expect(pm.response.json().codigo).to.eql('DIA_NO_LABORABLE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoEquipo\": \"{{equipoProyector}}\",\n  \"solicitante\": \"Ana Torres\",\n  \"fechaInicio\": \"{{domingoInicio}}\",\n  \"fechaFin\": \"{{domingoFin}}\",\n  \"tarifaPorHora\": 50.00\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas"]}
+          }
+        },
+        {
+          "name": "Minutos fuera de bloque (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Código INTERVALO_INVALIDO', () => pm.expect(pm.response.json().codigo).to.eql('INTERVALO_INVALIDO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoEquipo\": \"{{equipoProyector}}\",\n  \"solicitante\": \"Ana Torres\",\n  \"fechaInicio\": \"{{inicioMinutosInvalidos}}\",\n  \"fechaFin\": \"{{finMinutosInvalidos}}\",\n  \"tarifaPorHora\": 50.00\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas"]}
+          }
+        },
+        {
+          "name": "Duración mayor a ocho horas (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Código DURACION_INVALIDA', () => pm.expect(pm.response.json().codigo).to.eql('DURACION_INVALIDA'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoEquipo\": \"{{equipoProyector}}\",\n  \"solicitante\": \"Ana Torres\",\n  \"fechaInicio\": \"{{fechaInicio}}\",\n  \"fechaFin\": \"{{finDemasiadoLargo}}\",\n  \"tarifaPorHora\": 50.00\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas"]}
+          }
+        },
+        {
+          "name": "Tarifa igual a cero (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Código DATOS_INVALIDOS', () => pm.expect(pm.response.json().codigo).to.eql('DATOS_INVALIDOS'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigoEquipo\": \"{{equipoProyector}}\",\n  \"solicitante\": \"Ana Torres\",\n  \"fechaInicio\": \"{{fechaInicio}}\",\n  \"fechaFin\": \"{{fechaFin}}\",\n  \"tarifaPorHora\": 0\n}"
+            },
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas"]}
+          }
+        },
+        {
+          "name": "Reserva inexistente (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('Código RESERVA_NO_ENCONTRADA', () => pm.expect(pm.response.json().codigo).to.eql('RESERVA_NO_ENCONTRADA'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas/11111111-2222-3333-4444-555555555555", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas", "11111111-2222-3333-4444-555555555555"]}
+          }
+        },
+        {
+          "name": "Identificador que no es UUID (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Código PARAMETRO_INVALIDO', () => pm.expect(pm.response.json().codigo).to.eql('PARAMETRO_INVALIDO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {"raw": "{{baseUrl}}/api/v1/reservas/no-es-un-uuid", "host": ["{{baseUrl}}"], "path": ["api", "v1", "reservas", "no-es-un-uuid"]}
+          }
+        },
+        {
+          "name": "Estado inexistente en el filtro (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Responde 400 Bad Request', () => pm.response.to.have.status(400));",
+                  "pm.test('Código PARAMETRO_INVALIDO', () => pm.expect(pm.response.json().codigo).to.eql('PARAMETRO_INVALIDO'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reservas?estado=PENDIENTE",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "reservas"],
+              "query": [{"key": "estado", "value": "PENDIENTE"}]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

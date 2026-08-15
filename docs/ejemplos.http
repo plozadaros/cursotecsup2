@@ -1,0 +1,118 @@
+### TechLab Reservas — peticiones listas para IntelliJ IDEA o la extensión REST Client de VS Code
+### Ajuste las fechas si la ventana de 30 días ya venció: lunes a sábado, 08:00–20:00, minutos 00 o 30.
+
+@host = http://localhost:8080
+@base = {{host}}/api/v1/reservas
+
+### 1. Crear una reserva (201) — 4 h x 50.00 con descuento LAB- => 180.00
+POST {{base}}
+Content-Type: application/json
+
+{
+  "codigoEquipo": "LAB-LAPTOP-01",
+  "solicitante": "Ana Torres",
+  "fechaInicio": "2026-09-10T09:00:00",
+  "fechaFin": "2026-09-10T13:00:00",
+  "tarifaPorHora": 50.00
+}
+
+> {% client.global.set("reservaId", response.body.id); %}
+
+### 2. Crear en sábado con equipo LAB- (201) — 100.00 x 1.20 x 0.90 => 108.00
+POST {{base}}
+Content-Type: application/json
+
+{
+  "codigoEquipo": "LAB-CAMARA-02",
+  "solicitante": "Luis Rojas",
+  "fechaInicio": "2026-09-12T09:00:00",
+  "fechaFin": "2026-09-12T11:00:00",
+  "tarifaPorHora": 50.00
+}
+
+### 3. Consultar por identificador (200)
+GET {{base}}/{{reservaId}}
+
+### 4. Consultar una reserva inexistente (404)
+GET {{base}}/11111111-2222-3333-4444-555555555555
+
+### 5. Listar todas (200)
+GET {{base}}
+
+### 6. Filtrar por equipo (200)
+GET {{base}}?codigoEquipo=LAB-LAPTOP-01
+
+### 7. Filtrar por estado (200)
+GET {{base}}?estado=ACTIVA
+
+### 8. Filtros combinados (200)
+GET {{base}}?codigoEquipo=LAB-LAPTOP-01&estado=ACTIVA
+
+### 9. Horario ocupado (409)
+POST {{base}}
+Content-Type: application/json
+
+{
+  "codigoEquipo": "LAB-LAPTOP-01",
+  "solicitante": "Luis Rojas",
+  "fechaInicio": "2026-09-10T11:00:00",
+  "fechaFin": "2026-09-10T13:00:00",
+  "tarifaPorHora": 50.00
+}
+
+### 10. Domingo: el centro está cerrado (400)
+POST {{base}}
+Content-Type: application/json
+
+{
+  "codigoEquipo": "PROY-01",
+  "solicitante": "Ana Torres",
+  "fechaInicio": "2026-09-13T09:00:00",
+  "fechaFin": "2026-09-13T11:00:00",
+  "tarifaPorHora": 50.00
+}
+
+### 11. Minutos fuera del bloque de 30 (400)
+POST {{base}}
+Content-Type: application/json
+
+{
+  "codigoEquipo": "PROY-01",
+  "solicitante": "Ana Torres",
+  "fechaInicio": "2026-09-10T09:15:00",
+  "fechaFin": "2026-09-10T10:15:00",
+  "tarifaPorHora": 50.00
+}
+
+### 12. Duración mayor a ocho horas (400)
+POST {{base}}
+Content-Type: application/json
+
+{
+  "codigoEquipo": "PROY-01",
+  "solicitante": "Ana Torres",
+  "fechaInicio": "2026-09-10T09:00:00",
+  "fechaFin": "2026-09-10T18:00:00",
+  "tarifaPorHora": 50.00
+}
+
+### 13. Tarifa igual a cero (400)
+POST {{base}}
+Content-Type: application/json
+
+{
+  "codigoEquipo": "PROY-01",
+  "solicitante": "Ana Torres",
+  "fechaInicio": "2026-09-10T09:00:00",
+  "fechaFin": "2026-09-10T13:00:00",
+  "tarifaPorHora": 0
+}
+
+### 14. Cancelar (200)
+PATCH {{base}}/{{reservaId}}/cancelacion
+
+### 15. Cancelar dos veces la misma reserva (409)
+PATCH {{base}}/{{reservaId}}/cancelacion
+
+### 16. Cancelar una reserva inexistente (404)
+PATCH {{base}}/11111111-2222-3333-4444-555555555555/cancelacion
