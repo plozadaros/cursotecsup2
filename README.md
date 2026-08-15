@@ -36,12 +36,18 @@ Para levantar la API contra PostgreSQL:
 cp .env.example .env          # rellene las credenciales; .env no se versiona
 set -a && . ./.env && set +a  # exporta DB_URL, DB_USERNAME y DB_PASSWORD al entorno
 docker compose up -d postgres
-./mvnw -pl infrastructure -am spring-boot:run
+./mvnw package -DskipTests
+java -jar infrastructure/target/infrastructure-0.0.1-SNAPSHOT.jar
 ```
 
 La aplicación queda escuchando en `http://localhost:8080` y Flyway crea el esquema en el primer
 arranque. Las tres variables de base de datos **no tienen valor por defecto**: si faltan, la
 aplicación se niega a arrancar en lugar de conectarse con una clave conocida.
+
+> Con `spring-boot:run` hay que apuntar al módulo ejecutable después de instalar los otros dos
+> (`./mvnw install -DskipTests && ./mvnw -pl infrastructure spring-boot:run`); un
+> `-pl infrastructure -am spring-boot:run` mete también el POM raíz en el reactor y falla con
+> *«Unable to find a suitable main class»*.
 
 ---
 
@@ -249,6 +255,23 @@ Dos decisiones hacen que la batería sea determinística y rápida:
 
 El informe de cobertura (JaCoCo) queda en `*/target/site/jacoco/index.html` tras `./mvnw test`.
 
+### Verificación adicional contra los motores reales
+
+Las 115 pruebas corren sobre H2 y no necesitan Docker. Aparte hay 8 pruebas etiquetadas
+`contenedores`, **excluidas del `./mvnw test` corriente**, que ejercitan los mismos casos de uso
+contra PostgreSQL y MongoDB de verdad:
+
+```bash
+cp .env.example .env && set -a && . ./.env && set +a
+docker compose up -d postgres mongo
+./mvnw test -Dpruebas.excluidas= -Dgroups=contenedores
+```
+
+Comprueban que Flyway aplica la migración sobre PostgreSQL 16, que Hibernate valida el esquema
+resultante, que existen los dos índices, y que el adaptador de MongoDB produce exactamente los
+mismos resultados que el relacional para las mismas reglas. Ejecutadas y en verde: 3 sobre
+PostgreSQL y 5 sobre MongoDB.
+
 ---
 
 ## 6. Persistencia
@@ -271,13 +294,16 @@ Cambiar de tecnología es cambiar de perfil, sin tocar una línea de `domain` ni
 
 ```bash
 docker compose up -d mongo
-./mvnw -pl infrastructure -am spring-boot:run -Dspring-boot.run.profiles=mongo
+java -jar infrastructure/target/infrastructure-0.0.1-SNAPSHOT.jar --spring.profiles.active=mongo
 ```
 
 El perfil `mongo` apaga por completo el stack relacional y el perfil por defecto apaga el de
 MongoDB, de modo que el artefacto es uno solo y ninguna de las dos tecnologías estorba a la otra.
-El mapeo se verifica con pruebas unitarias; su recorrido de extremo a extremo requiere una
-instancia de MongoDB en marcha.
+
+El adaptador está verificado de extremo a extremo contra un MongoDB real —creación con cálculo del
+costo, superposición de horarios, liberación al cancelar, cupo de tres reservas futuras sin
+distinguir mayúsculas y los filtros del listado— en `ReservaMongoConDockerIT`. Las mismas reglas,
+los mismos resultados y ni una línea distinta en `domain` o en `application`.
 
 ---
 

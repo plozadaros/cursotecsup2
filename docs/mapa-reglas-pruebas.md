@@ -75,6 +75,7 @@ que rompen un despliegue real:
 | `ReservaEntityMapperTest` · `ReservaDocumentMapperTest` | Que ningún mapeo pierda campos ni escala de `BigDecimal`, y que la clave de búsqueda del solicitante se guarde en minúsculas |
 | `ArquitecturaHexagonalTest` | Las cinco reglas estructurales (ver punto 5) |
 | `ReservaControllerIT` (415, 404 de ruta desconocida, id no-UUID, estado inválido) | Que ninguna petición mal formada se escape del formato de error de la API ni acabe en un 500 |
+| `ReservaPostgresConDockerIT` · `ReservaMongoConDockerIT` (etiqueta `contenedores`, fuera del `mvnw test` corriente) | Que los casos de uso den el mismo resultado sobre PostgreSQL 16 y sobre MongoDB reales, no solo sobre H2 |
 
 ## 5. Reglas de arquitectura verificadas automáticamente
 
