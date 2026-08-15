@@ -88,6 +88,19 @@
                 <configuration>
                     <mainClass>com.techlab.reservas.infrastructure.TechlabReservasApplication</mainClass>
                 </configuration>
+                <executions>
+                    <!--
+                        Sin spring-boot-starter-parent hay que declarar esta ejecución a mano:
+                        es la que convierte el jar en un ejecutable autocontenido con todas las
+                        dependencias. Sin ella, `java -jar` falla con "no main manifest attribute".
+                    -->
+                    <execution>
+                        <id>empaquetar-ejecutable</id>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
