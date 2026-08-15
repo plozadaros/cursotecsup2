@@ -24,7 +24,7 @@ import java.util.UUID;
 @Table(name = "reservas",
         indexes = {
                 @Index(name = "idx_reservas_codigo_equipo", columnList = "codigo_equipo"),
-                @Index(name = "idx_reservas_solicitante_estado", columnList = "solicitante, estado")
+                @Index(name = "idx_reservas_solicitante_busqueda", columnList = "solicitante_busqueda, estado")
         })
 public class ReservaEntity {
 
@@ -37,6 +37,14 @@ public class ReservaEntity {
 
     @Column(name = "solicitante", nullable = false, length = 120)
     private String solicitante;
+
+    /**
+     * Copia en minúsculas de {@code solicitante} usada para contar reservas por persona sin
+     * distinguir mayúsculas (regla 18). Guardar la clave, en lugar de aplicar {@code lower()}
+     * en la consulta, permite que el índice se aproveche de verdad.
+     */
+    @Column(name = "solicitante_busqueda", nullable = false, length = 120)
+    private String solicitanteBusqueda;
 
     @Column(name = "fecha_inicio", nullable = false)
     private LocalDateTime fechaInicio;
@@ -64,6 +72,7 @@ public class ReservaEntity {
     public ReservaEntity(UUID id,
                          String codigoEquipo,
                          String solicitante,
+                         String solicitanteBusqueda,
                          LocalDateTime fechaInicio,
                          LocalDateTime fechaFin,
                          BigDecimal tarifaPorHora,
@@ -73,6 +82,7 @@ public class ReservaEntity {
         this.id = id;
         this.codigoEquipo = codigoEquipo;
         this.solicitante = solicitante;
+        this.solicitanteBusqueda = solicitanteBusqueda;
         this.fechaInicio = fechaInicio;
         this.fechaFin = fechaFin;
         this.tarifaPorHora = tarifaPorHora;
@@ -91,6 +101,10 @@ public class ReservaEntity {
 
     public String getSolicitante() {
         return solicitante;
+    }
+
+    public String getSolicitanteBusqueda() {
+        return solicitanteBusqueda;
     }
 
     public LocalDateTime getFechaInicio() {

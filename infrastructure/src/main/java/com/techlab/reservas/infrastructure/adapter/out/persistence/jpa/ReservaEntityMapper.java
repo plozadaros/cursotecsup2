@@ -1,6 +1,7 @@
 package com.techlab.reservas.infrastructure.adapter.out.persistence.jpa;
 
 import com.techlab.reservas.domain.model.EstadoReserva;
+import com.techlab.reservas.domain.model.NormalizadorTexto;
 import com.techlab.reservas.domain.model.Reserva;
 import org.springframework.stereotype.Component;
 
@@ -18,6 +19,7 @@ public class ReservaEntityMapper {
                 reserva.id(),
                 reserva.codigoEquipo(),
                 reserva.solicitante(),
+                NormalizadorTexto.claveDeBusquedaSolicitante(reserva.solicitante()),
                 reserva.fechaInicio(),
                 reserva.fechaFin(),
                 reserva.tarifaPorHora(),

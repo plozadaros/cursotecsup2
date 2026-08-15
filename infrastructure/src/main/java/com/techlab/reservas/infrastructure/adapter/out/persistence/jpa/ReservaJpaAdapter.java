@@ -1,6 +1,7 @@
 package com.techlab.reservas.infrastructure.adapter.out.persistence.jpa;
 
 import com.techlab.reservas.domain.model.EstadoReserva;
+import com.techlab.reservas.domain.model.NormalizadorTexto;
 import com.techlab.reservas.domain.model.Reserva;
 import com.techlab.reservas.domain.port.out.ReservaRepositoryPort;
 import org.springframework.context.annotation.Profile;
@@ -59,6 +60,9 @@ public class ReservaJpaAdapter implements ReservaRepositoryPort {
 
     @Override
     public long contarReservasFuturasActivas(String solicitante, LocalDateTime fechaActual) {
-        return repositorio.contarFuturasActivas(solicitante, fechaActual, EstadoReserva.ACTIVA.name());
+        return repositorio.contarFuturasActivas(
+                NormalizadorTexto.claveDeBusquedaSolicitante(solicitante),
+                fechaActual,
+                EstadoReserva.ACTIVA.name());
     }
 }

@@ -29,6 +29,19 @@ public final class NormalizadorTexto {
         return valor == null ? null : valor.trim();
     }
 
+    /**
+     * Regla 18: clave con la que se comparan dos nombres de solicitante sin distinguir
+     * mayúsculas de minúsculas.
+     *
+     * <p>Vive en el dominio porque el criterio de igualdad entre solicitantes es una regla de
+     * negocio, no un detalle de cada base de datos: los adaptadores de PostgreSQL y de MongoDB
+     * la usan para guardar el mismo valor de búsqueda y contar igual.</p>
+     */
+    public static String claveDeBusquedaSolicitante(String valor) {
+        String normalizado = normalizarSolicitante(valor);
+        return normalizado == null ? null : normalizado.toLowerCase(Locale.ROOT);
+    }
+
     public static boolean estaVacio(String valor) {
         return valor == null || valor.isBlank();
     }

@@ -1,10 +1,9 @@
 package com.techlab.reservas.infrastructure.adapter.out.persistence.mongo;
 
 import com.techlab.reservas.domain.model.EstadoReserva;
+import com.techlab.reservas.domain.model.NormalizadorTexto;
 import com.techlab.reservas.domain.model.Reserva;
 import org.springframework.stereotype.Component;
-
-import java.util.Locale;
 
 /**
  * Traduce entre la raíz de agregado del dominio y el documento de MongoDB.
@@ -42,8 +41,11 @@ public class ReservaDocumentMapper {
                 documento.getFechaCreacion());
     }
 
-    /** Clave en minúsculas que permite contar reservas por solicitante sin distinguir mayúsculas. */
+    /**
+     * Clave en minúsculas que permite contar reservas por solicitante sin distinguir mayúsculas.
+     * Es la misma regla —y el mismo método del dominio— que usa el adaptador relacional.
+     */
     public String claveDeBusqueda(String solicitante) {
-        return solicitante == null ? null : solicitante.toLowerCase(Locale.ROOT);
+        return NormalizadorTexto.claveDeBusquedaSolicitante(solicitante);
     }
 }

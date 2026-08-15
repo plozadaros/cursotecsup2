@@ -46,15 +46,18 @@ public interface ReservaJpaRepository extends JpaRepository<ReservaEntity, UUID>
 
     /**
      * Cuenta las reservas activas del solicitante que todavía no han comenzado.
-     * La comparación del nombre es insensible a mayúsculas y minúsculas (regla 18).
+     *
+     * <p>La comparación no distingue mayúsculas de minúsculas (regla 18) porque se hace contra
+     * la clave de búsqueda ya normalizada, no con {@code lower()} sobre la columna: así el
+     * índice {@code idx_reservas_solicitante_busqueda} sí puede resolver la consulta.</p>
      */
     @Query("""
             select count(r) from ReservaEntity r
-            where lower(r.solicitante) = lower(:solicitante)
+            where r.solicitanteBusqueda = :solicitanteBusqueda
               and r.estado = :estadoActiva
               and r.fechaInicio > :fechaActual
             """)
-    long contarFuturasActivas(@Param("solicitante") String solicitante,
+    long contarFuturasActivas(@Param("solicitanteBusqueda") String solicitanteBusqueda,
                               @Param("fechaActual") LocalDateTime fechaActual,
                               @Param("estadoActiva") String estadoActiva);
 }

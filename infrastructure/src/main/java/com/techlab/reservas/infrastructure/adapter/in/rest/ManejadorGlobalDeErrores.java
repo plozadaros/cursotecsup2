@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -125,6 +126,13 @@ public class ManejadorGlobalDeErrores {
         LOG.debug("Ruta no mapeada", excepcion);
         return respuesta(HttpStatus.NOT_FOUND, CodigoError.RECURSO_NO_ENCONTRADO,
                 "La ruta solicitada no existe en esta API");
+    }
+
+    /** El cuerpo no viene como JSON: se responde 415 en vez de dejarlo caer en la red de seguridad. */
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> manejarTipoDeContenidoNoSoportado(HttpMediaTypeNotSupportedException excepcion) {
+        return respuesta(HttpStatus.UNSUPPORTED_MEDIA_TYPE, CodigoError.DATOS_INVALIDOS,
+                "El tipo de contenido " + excepcion.getContentType() + " no está soportado; use application/json");
     }
 
     /** El método HTTP no está permitido para la ruta (por ejemplo, DELETE sobre /api/v1/reservas). */
