@@ -1,0 +1,32 @@
+# Compilación
+target/
+!.mvn/wrapper/maven-wrapper.jar
+*.jar
+!**/src/main/**/*.jar
+!**/src/test/**/*.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+nbproject/
+
+# Entorno y secretos: NUNCA se versionan credenciales
+.env
+.env.local
+*.local.properties
+
+# Sistema operativo
+.DS_Store
+__MACOSX/
+Thumbs.db
+desktop.ini
+
+# Registros
+*.log
+logs/
