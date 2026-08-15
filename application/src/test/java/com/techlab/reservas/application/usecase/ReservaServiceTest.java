@@ -276,7 +276,7 @@ class ReservaServiceTest {
         }
 
         @Test
-        @DisplayName("Prueba 6 - falla al cancelar una reserva inexistente")
+        @DisplayName("Regla de cancelación 1 - falla al cancelar una reserva inexistente")
         void fallaAlCancelarUnaReservaInexistente() {
             assertThatExceptionOfType(ReservaNoEncontradaException.class)
                     .isThrownBy(() -> reservas.cancelar(UUID.randomUUID()));

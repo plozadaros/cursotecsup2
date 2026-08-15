@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Transactional
 @Import(ConfiguracionDeTiempoDePrueba.class)
-@DisplayName("API REST /api/v1/reservas")
+@DisplayName("Prueba 10 - API REST /api/v1/reservas")
 class ReservaControllerIT {
 
     private static final String RUTA = "/api/v1/reservas";
@@ -153,6 +153,17 @@ class ReservaControllerIT {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.codigo").value("DATOS_INVALIDOS"));
         }
+
+        @Test
+        @DisplayName("415 - rechaza un cuerpo que no es JSON con el formato de error de la API")
+        void rechazaTipoDeContenidoNoSoportado() throws Exception {
+            mockMvc.perform(post(RUTA)
+                            .contentType(MediaType.TEXT_PLAIN)
+                            .content("codigoEquipo=PROY-01"))
+                    .andExpect(status().isUnsupportedMediaType())
+                    .andExpect(jsonPath("$.codigo").value("DATOS_INVALIDOS"))
+                    .andExpect(jsonPath("$.fecha").exists());
+        }
     }
 
     @Nested
@@ -217,6 +228,25 @@ class ReservaControllerIT {
             mockMvc.perform(get(RUTA).param("estado", "PENDIENTE"))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.codigo").value("PARAMETRO_INVALIDO"));
+        }
+
+        @Test
+        @DisplayName("200 - acepta el estado en minúsculas")
+        void aceptaElEstadoEnMinusculas() throws Exception {
+            crearReservaValida("PROY-01", "2026-09-10T09:00:00", "2026-09-10T11:00:00");
+
+            mockMvc.perform(get(RUTA).param("estado", "activa"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(1));
+        }
+
+        @Test
+        @DisplayName("404 - una ruta desconocida también responde con el formato de error de la API")
+        void rechazaRutaDesconocida() throws Exception {
+            mockMvc.perform(get("/api/v1/equipos"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.codigo").value("RECURSO_NO_ENCONTRADO"))
+                    .andExpect(jsonPath("$.fecha").exists());
         }
     }
 

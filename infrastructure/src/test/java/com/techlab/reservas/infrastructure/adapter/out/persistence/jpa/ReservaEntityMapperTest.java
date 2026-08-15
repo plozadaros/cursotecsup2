@@ -45,6 +45,18 @@ class ReservaEntityMapperTest {
     }
 
     @Test
+    @DisplayName("Guarda la clave de búsqueda del solicitante en minúsculas (regla 18)")
+    void guardaLaClaveDeBusquedaEnMinusculas() {
+        Reserva reserva = Reserva.crear(new CrearReservaCommand(
+                "PROY-01", "  ANA Torres  ", INICIO, FIN, new BigDecimal("50.00")), AHORA);
+
+        ReservaEntity entidad = mapeador.aEntidad(reserva);
+
+        assertThat(entidad.getSolicitante()).isEqualTo("ANA Torres");
+        assertThat(entidad.getSolicitanteBusqueda()).isEqualTo("ana torres");
+    }
+
+    @Test
     @DisplayName("Guarda el estado como texto y lo reconstruye como enumerado")
     void mapeaElEstadoComoTexto() {
         Reserva cancelada = Reserva.crear(new CrearReservaCommand(
@@ -62,7 +74,7 @@ class ReservaEntityMapperTest {
     void reconstruyeReservasDelPasado() {
         LocalDateTime inicioPasado = LocalDateTime.of(2020, 1, 9, 9, 0);
         ReservaEntity entidad = new ReservaEntity(
-                java.util.UUID.randomUUID(), "PROY-01", "Ana Torres",
+                java.util.UUID.randomUUID(), "PROY-01", "Ana Torres", "ana torres",
                 inicioPasado, inicioPasado.plusHours(2),
                 new BigDecimal("50.00"), new BigDecimal("100.00"),
                 "ACTIVA", inicioPasado.minusDays(1));
