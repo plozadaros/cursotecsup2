@@ -48,7 +48,7 @@ localizan buscando el texto `Prueba N`.
 | 15 | Minutos `00` o `30` | `Reserva.validarBloquesDeMediaHora` | `aceptaMediasHoras`, `rechazaMinutosInvalidos` |
 | 16 | Máximo 3 reservas futuras activas | `ReservaService.crear` + puerto | `rechazaLaCuartaReservaFutura`, `laReservaCanceladaLiberaElCupo` |
 | 17 | Código normalizado a mayúsculas y sin espacios | `NormalizadorTexto` | `normalizaCodigoYSolicitante`, `detectaSuperposicionAunConCodigoSinNormalizar` |
-| 18 | Solicitante sin espacios; conteo sin distinguir mayúsculas | `NormalizadorTexto` + consulta del adaptador | `elCupoIgnoraMayusculas`, `cuentaReservasFuturasActivas` |
+| 18 | Solicitante sin espacios; conteo sin distinguir mayúsculas | `NormalizadorTexto` + clave `solicitante_busqueda` de los adaptadores | `elCupoIgnoraMayusculas`, `cuentaReservasFuturasActivas`, `guardaLaClaveDeBusquedaEnMinusculas` |
 | 19 | Toda reserva nace `ACTIVA` | `Reserva.crear` | `naceActivaConIdentificadorYFecha` |
 | 20 | Identificador y fecha de creación automáticos | `Reserva.crear` | `naceActivaConIdentificadorYFecha` |
 
@@ -64,7 +64,19 @@ localizan buscando el texto `Prueba N`.
 | 6 | El horario queda libre de inmediato | Consulta de superposición filtrada por `ACTIVA` | `laReservaCanceladaNoBloquea` |
 | 7 | La hora actual llega por una dependencia | `TimeProvider` | `las_reglas_temporales_no_consultan_el_reloj_del_sistema` (ArchUnit) |
 
-## 4. Reglas de arquitectura verificadas automáticamente
+## 4. Pruebas adicionales, más allá de las 16 exigidas
+
+De las 115 pruebas, estas cubren riesgos que el enunciado no pide explícitamente pero que son los
+que rompen un despliegue real:
+
+| Clase | Qué protege |
+|---|---|
+| `EsquemaDeBaseDeDatosIT` | Que la migración de Flyway y la entidad JPA no se contradigan: crea el esquema con la migración real y arranca Hibernate en modo `validate`. También comprueba que exista `idx_reservas_codigo_equipo` |
+| `ReservaEntityMapperTest` · `ReservaDocumentMapperTest` | Que ningún mapeo pierda campos ni escala de `BigDecimal`, y que la clave de búsqueda del solicitante se guarde en minúsculas |
+| `ArquitecturaHexagonalTest` | Las cinco reglas estructurales (ver punto 5) |
+| `ReservaControllerIT` (415, 404 de ruta desconocida, id no-UUID, estado inválido) | Que ninguna petición mal formada se escape del formato de error de la API ni acabe en un 500 |
+
+## 5. Reglas de arquitectura verificadas automáticamente
 
 | Regla | Verificada por |
 |---|---|

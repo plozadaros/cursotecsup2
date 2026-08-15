@@ -13,7 +13,7 @@ donde venga.
 | **Java** | 17 (compilado con `--release 17`, probado también con JDK 21) |
 | **Framework** | Spring Boot 3.5.16 (Web, Data JPA, Validation) |
 | **Persistencia** | PostgreSQL + Flyway · H2 en pruebas · MongoDB como segundo adaptador |
-| **Pruebas** | JUnit 5, AssertJ, MockMvc, ArchUnit — **109 pruebas automatizadas** |
+| **Pruebas** | JUnit 5, AssertJ, MockMvc, ArchUnit — **115 pruebas automatizadas** |
 | **Construcción** | Maven multimódulo con wrapper (`./mvnw`) |
 
 ---
@@ -25,7 +25,7 @@ donde venga.
 ```
 
 Eso es todo lo que hace falta para verificar el proyecto: compila los tres módulos y ejecuta las
-109 pruebas contra H2 en memoria. No necesita PostgreSQL, ni Docker, ni Maven instalado.
+115 pruebas contra H2 en memoria. No necesita PostgreSQL, ni Docker, ni Maven instalado.
 
 > En Windows: `mvnw.cmd test`. Si al clonar en Linux o macOS `mvnw` no tiene permiso de
 > ejecución, use `sh mvnw test`.
@@ -34,12 +34,14 @@ Para levantar la API contra PostgreSQL:
 
 ```bash
 cp .env.example .env          # rellene las credenciales; .env no se versiona
+set -a && . ./.env && set +a  # exporta DB_URL, DB_USERNAME y DB_PASSWORD al entorno
 docker compose up -d postgres
 ./mvnw -pl infrastructure -am spring-boot:run
 ```
 
-La aplicación queda escuchando en `http://localhost:8080`. Flyway crea el esquema en el primer
-arranque.
+La aplicación queda escuchando en `http://localhost:8080` y Flyway crea el esquema en el primer
+arranque. Las tres variables de base de datos **no tienen valor por defecto**: si faltan, la
+aplicación se niega a arrancar en lugar de conectarse con una clave conocida.
 
 ---
 
@@ -223,7 +225,7 @@ El detalle regla a regla —dónde se implementa y qué prueba la cubre— está
 ## 5. Pruebas
 
 ```bash
-./mvnw test                                   # las 109
+./mvnw test                                   # las 115
 ./mvnw -pl domain test                        # solo reglas de negocio, sin Spring
 ```
 
@@ -231,7 +233,7 @@ El detalle regla a regla —dónde se implementa y qué prueba la cubre— está
 |---|---:|---|
 | `domain` | 53 | Creación, cancelación y cálculo del costo. Java puro, sin contexto |
 | `application` | 20 | Casos de uso completos contra un repositorio en memoria y un reloj fijo |
-| `infrastructure` | 36 | Contrato HTTP con MockMvc, adaptador JPA sobre H2, mapeadores y arquitectura |
+| `infrastructure` | 42 | Contrato HTTP con MockMvc, adaptador JPA sobre H2, migración, mapeadores y arquitectura |
 
 Las 16 pruebas exigidas por el enunciado están cubiertas y etiquetadas: cada una aparece con su
 número en el `@DisplayName` (por ejemplo, *«Prueba 15 - combina el recargo de sábado y el descuento
@@ -254,8 +256,10 @@ El informe de cobertura (JaCoCo) queda en `*/target/site/jacoco/index.html` tras
 - **PostgreSQL** es la implementación principal. El esquema lo crea Flyway desde
   [`V1__crear_tabla_reservas.sql`](infrastructure/src/main/resources/db/migration/V1__crear_tabla_reservas.sql)
   —el mismo script está también en [`docs/sql/`](docs/sql) para ejecutarlo a mano— e incluye el
-  **índice sobre `codigo_equipo`** que pide el enunciado, más uno sobre `(solicitante, estado)`
-  para el conteo de reservas futuras.
+  **índice sobre `codigo_equipo`** que pide el enunciado, más uno sobre
+  `(solicitante_busqueda, estado)` para el conteo de reservas futuras. Se indexa una copia del
+  nombre ya en minúsculas —y no `lower(solicitante)`— precisamente para que ese conteo pueda
+  usar el índice en vez de recorrer la tabla.
 - **H2** en modo PostgreSQL cubre las pruebas automatizadas (perfil `test`).
 - Las **credenciales llegan por variables de entorno** (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`);
   no hay ninguna escrita en el repositorio y `.env` está en `.gitignore`.
@@ -321,9 +325,9 @@ techlab-reservas/
 | Entregable del examen | Dónde |
 |---|---|
 | Código fuente en repositorio Git | Este repositorio (`git log` con el historial del desarrollo) |
-| Compila y se ejecuta con `./mvnw test` | Wrapper incluido; 109 pruebas en verde |
+| Compila y se ejecuta con `./mvnw test` | Wrapper incluido; 115 pruebas en verde |
 | Script SQL o migraciones | [`V1__crear_tabla_reservas.sql`](infrastructure/src/main/resources/db/migration/V1__crear_tabla_reservas.sql) y [`docs/sql/`](docs/sql) |
 | Colección de Postman o ejemplos con `curl` | [`docs/postman/`](docs/postman) y [`docs/ejemplos-curl.md`](docs/ejemplos-curl.md) |
 | Diagrama de puertos y adaptadores | [`docs/arquitectura.md`](docs/arquitectura.md) · [`docs/arquitectura.svg`](docs/arquitectura.svg) |
-| Mínimo 16 pruebas automatizadas | 109, con las 16 exigidas identificadas por número |
+| Mínimo 16 pruebas automatizadas | 115, con las 16 exigidas identificadas por número |
 | Bonificación: segundo adaptador MongoDB | `adapter/out/persistence/mongo/`, perfil `mongo` |

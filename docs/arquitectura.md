@@ -95,16 +95,22 @@ y el controlador nunca ve una consulta SQL.
 
 ```
 reservas
-├── id               UUID        PK
-├── codigo_equipo    VARCHAR(60) NOT NULL   ← idx_reservas_codigo_equipo
-├── solicitante      VARCHAR(120) NOT NULL  ┐
-├── fecha_inicio     TIMESTAMP   NOT NULL   │ idx_reservas_solicitante_estado
-├── fecha_fin        TIMESTAMP   NOT NULL   │
-├── tarifa_por_hora  NUMERIC(12,2) NOT NULL │
-├── costo_total      NUMERIC(12,2) NOT NULL │
-├── estado           VARCHAR(20) NOT NULL   ┘ CHECK ('ACTIVA','CANCELADA')
-└── fecha_creacion   TIMESTAMP   NOT NULL
+├── id                   UUID          PK
+├── codigo_equipo        VARCHAR(60)   NOT NULL   ← idx_reservas_codigo_equipo
+├── solicitante          VARCHAR(120)  NOT NULL
+├── solicitante_busqueda VARCHAR(120)  NOT NULL   ┐ idx_reservas_solicitante_busqueda
+├── fecha_inicio         TIMESTAMP     NOT NULL   │
+├── fecha_fin            TIMESTAMP     NOT NULL   │
+├── tarifa_por_hora      NUMERIC(12,2) NOT NULL   │
+├── costo_total          NUMERIC(12,2) NOT NULL   │
+├── estado               VARCHAR(20)   NOT NULL   ┘ CHECK ('ACTIVA','CANCELADA')
+└── fecha_creacion       TIMESTAMP     NOT NULL
 ```
 
 El índice sobre `codigo_equipo` sostiene las dos consultas calientes: el filtro del listado y la
 detección de superposiciones, que siempre acota por equipo antes de comparar fechas.
+
+`solicitante_busqueda` guarda el nombre en minúsculas. La regla 18 exige comparar solicitantes sin
+distinguir mayúsculas, y escribir `lower(solicitante) = ?` habría dejado el índice inservible: al
+persistir la clave ya normalizada, el conteo de reservas futuras es una búsqueda indexada. El
+documento de MongoDB usa exactamente el mismo campo por el mismo motivo.

@@ -72,16 +72,33 @@ el mapeador.
 nativo de PostgreSQL ataría el esquema a un dialecto y complicaría H2 y MongoDB. Texto más
 restricción es portable y legible al inspeccionar la tabla a mano.
 
-## 8. El adaptador de MongoDB usa `MongoTemplate` y guarda una clave de búsqueda
+## 8. Los dos adaptadores guardan una clave de búsqueda del solicitante
 
-**Decisión.** Nada de `MongoRepository`; consultas explícitas con `Criteria`. El documento incluye
-`solicitanteBusqueda` con el nombre en minúsculas.
+**Decisión.** Tanto la tabla como el documento incluyen `solicitante_busqueda` /
+`solicitanteBusqueda`, una copia del nombre en minúsculas producida por
+`NormalizadorTexto.claveDeBusquedaSolicitante`, y el conteo de la regla 16 compara contra ella.
 
-**Motivo.** `MongoTemplate` evita la detección multi-tienda de Spring Data cuando conviven JPA y
-Mongo en el mismo artefacto. La clave en minúsculas permite contar las reservas de una persona sin
-distinguir mayúsculas usando un índice, en lugar de una expresión regular que no lo aprovecha.
+**Motivo.** La primera versión usaba `lower(solicitante) = lower(:solicitante)` en JPQL. Era
+correcta pero engañosa: el índice `(solicitante, estado)` que la acompañaba no puede resolver un
+predicado sobre una expresión, así que el conteo habría acabado recorriendo la tabla entera
+mientras el esquema aparentaba lo contrario. Persistir la clave normalizada hace que la afirmación
+del índice sea cierta y, de paso, iguala la implementación de PostgreSQL y la de MongoDB, que ya
+lo hacía así.
 
-## 9. La tecnología de persistencia se elige por perfil de Spring
+**Alternativa descartada.** Un índice funcional `ON reservas (lower(solicitante), estado)`: es la
+solución idiomática en PostgreSQL, pero H2 —que ejecuta la misma migración en
+`EsquemaDeBaseDeDatosIT`— no admite índices sobre expresiones, y habría dejado el proyecto con una
+migración que no se puede probar.
+
+## 9. El adaptador de MongoDB usa `MongoTemplate`, no `MongoRepository`
+
+**Decisión.** Consultas explícitas con `Criteria` en lugar de una interfaz de repositorio.
+
+**Motivo.** Evita la detección multi-tienda de Spring Data cuando conviven JPA y Mongo en el mismo
+artefacto, y deja a la vista qué consulta se ejecuta, que es justo lo que hay que comparar con la
+versión relacional para asegurar que ambos adaptadores cumplen el mismo contrato.
+
+## 10. La tecnología de persistencia se elige por perfil de Spring
 
 **Decisión.** `@Profile("!mongo")` en el adaptador JPA y `@Profile("mongo")` en el de MongoDB; cada
 perfil desactiva por completo el stack contrario mediante `spring.autoconfigure.exclude`.
@@ -90,7 +107,7 @@ perfil desactiva por completo el stack contrario mediante `spring.autoconfigure.
 tecnologías, y ni el dominio ni los casos de uso cambian. Además evita que el arranque exija una
 base de datos que no se va a usar.
 
-## 10. La tarifa se normaliza a dos decimales antes de validarla
+## 11. La tarifa se normaliza a dos decimales antes de validarla
 
 **Decisión.** `tarifaPorHora.setScale(2, HALF_UP)` y, después, la comprobación de que sea mayor que
 cero.
@@ -100,7 +117,7 @@ no se normaliza, una tarifa de `50.000` volvería distinta tras el primer viaje 
 El efecto lateral —una tarifa de `0.004` se convierte en `0.00` y se rechaza— es el comportamiento
 correcto: por debajo de un céntimo no hay tarifa que cobrar.
 
-## 11. Las pruebas de integración terminan en `IT` pero corren con `mvnw test`
+## 12. Las pruebas de integración terminan en `IT` pero corren con `mvnw test`
 
 **Decisión.** El sufijo `IT` distingue las pruebas que levantan contexto o base de datos, y
 `maven-surefire-plugin` está configurado para incluirlas.

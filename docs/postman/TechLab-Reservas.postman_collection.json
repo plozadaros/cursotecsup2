@@ -2,7 +2,7 @@
   "info": {
     "name": "TechLab Reservas — API v1",
     "_postman_id": "8f1b2c33-4d5e-4a6b-9c7d-techlabreservas",
-    "description": "Colección completa de la API de reservas de equipos (arquitectura hexagonal).\n\nEl script de la colección calcula en cada ejecución un horario válido según las reglas de negocio (día hábil, entre 08:00 y 20:00, minutos 00 o 30, con más de dos horas de anticipación y menos de 30 días), de modo que las peticiones nunca caducan.\n\nVariables generadas automáticamente: fechaInicio, fechaFin, sabadoInicio, sabadoFin, domingoInicio, domingoFin, inicioMinutosInvalidos, finMinutosInvalidos, finDemasiadoLargo.\n\nEjecute la carpeta «Recorrido completo» con el Runner para verificar de una sola pasada los códigos 201, 200, 400, 404, 409 y 422.",
+    "description": "Colección completa de la API de reservas de equipos (arquitectura hexagonal).\n\nEl script de la colección calcula en cada ejecución un horario válido según las reglas de negocio (día hábil de lunes a viernes, entre 08:00 y 20:00, minutos 00 o 30, con más de dos horas de anticipación y menos de 30 días), de modo que las peticiones nunca caducan.\n\nVariables generadas automáticamente: fechaInicio, fechaFin, sabadoInicio, sabadoFin, domingoInicio, domingoFin, inicioMinutosInvalidos, finMinutosInvalidos, finDemasiadoLargo.\n\nLa carpeta «Recorrido completo» cubre 201, 200 y 409; la carpeta «Errores» cubre 400, 404 y 409. El 422 (cancelar con menos de dos horas de anticipación) no se puede provocar desde Postman sin esperar: requiere mover el reloj, y se verifica en la prueba automatizada ReservaControllerIT.rechazaLaCancelacionTardia.\n\nLa colección es re-ejecutable: cada petición que crea una reserva la cancela después o espera un conflicto.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "event": [
@@ -16,9 +16,10 @@
           "const formatear = (d) => `${d.getFullYear()}-${dosDigitos(d.getMonth() + 1)}-${dosDigitos(d.getDate())}T${dosDigitos(d.getHours())}:${dosDigitos(d.getMinutes())}:00`;",
           "",
           "const ahora = new Date();",
-          "// Mañana a las 09:00; si cae domingo, se salta al lunes.",
+          "// Mañana a las 09:00. Se saltan domingo (centro cerrado) y sábado (recargo del 20 %),",
+          "// para que el costo esperado de las aserciones no dependa del día en que se ejecute.",
           "const inicio = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + 1, 9, 0, 0, 0);",
-          "while (inicio.getDay() === 0) { inicio.setDate(inicio.getDate() + 1); }",
+          "while (inicio.getDay() === 0 || inicio.getDay() === 6) { inicio.setDate(inicio.getDate() + 1); }",
           "const fin = new Date(inicio.getTime()); fin.setHours(13, 0, 0, 0);",
           "",
           "// Próximo sábado (recargo del 20 %) y el domingo siguiente (centro cerrado).",
@@ -224,7 +225,15 @@
                   "pm.test('Responde 201 Created', () => pm.response.to.have.status(201));",
                   "pm.test('Recargo del 20 % y luego descuento del 10 %', () => {",
                   "  pm.expect(Number(pm.response.json().costoTotal)).to.eql(108);",
-                  "});"
+                  "});",
+                  "// Se cancela para que la coleccion se pueda volver a ejecutar el mismo dia",
+                  "// sin chocar contra su propia reserva del sabado.",
+                  "if (pm.response.code === 201) {",
+                  "  pm.sendRequest({",
+                  "    url: pm.collectionVariables.get('baseUrl') + '/api/v1/reservas/' + pm.response.json().id + '/cancelacion',",
+                  "    method: 'PATCH'",
+                  "  }, () => {});",
+                  "}"
                 ]
               }
             }
